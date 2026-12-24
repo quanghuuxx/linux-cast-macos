@@ -34,7 +34,8 @@ final class VideoPipelineTests: XCTestCase {
         let target = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
         let commands = try XCTUnwrap(device.makeCommandQueue()?.makeCommandBuffer())
         renderer.encode(
-            frame, to: target, viewSize: CGSize(width: 320, height: 256), backingScale: 2, commands: commands)
+            frame, to: target, viewSize: CGSize(width: 320, height: 256), backingScale: 2, mode: .fit,
+            commands: commands)
         let blit = try XCTUnwrap(commands.makeBlitCommandEncoder())
         blit.synchronize(resource: target)
         blit.endEncoding()

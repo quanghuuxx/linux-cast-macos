@@ -1,7 +1,7 @@
 # Đề xuất cho giao thức
 
 Chưa có gì ở đây được áp dụng. Cần phía điện thoại đồng ý trước.
-Mục 1 và 2 chỉ làm rõ hành vi, không đổi định dạng gói.
+Mục 1, 2, 5 và 6 chỉ làm rõ hành vi, không đổi định dạng gói.
 
 1. **Khung đầu sau khi kết nối.** Plan không nói điện thoại gửi gì ngay sau HELLO_ACK. Cần chốt: luôn gửi
    VIDEO_CONFIG rồi một khung khóa. Nếu không, nối lại lúc màn hình đứng yên sẽ không có hình.
@@ -12,3 +12,7 @@ Mục 1 và 2 chỉ làm rõ hành vi, không đổi định dạng gói.
    UID của bên kết nối (`SO_PEERCRED`) và chỉ nhận kết nối từ adb; việc này chưa chặn được tiến trình trên Mac.
 4. **Đo độ trễ đầu cuối (phiên bản 2).** PONG chỉ trả token nên không so được `pts_us` với đồng hồ Mac.
    Thêm giờ điện thoại (u64 µs) vào PONG là đủ để ước lượng.
+5. **Mất kết nối khi đang giữ phím.** RELEASE_ALL không tới được nếu rút cáp, nên điện thoại phải tự nhả mọi phím
+   và nút chuột khi kết nối đóng. App cũng gửi RELEASE_ALL ngay sau mỗi lần kết nối, nhưng lúc đó có thể đã muộn.
+6. **Cuộn lẻ nấc.** Bàn di chuột gửi nhiều gói SCROLL nhỏ hơn 120. Điện thoại phải cộng dồn phần lẻ
+   (hoặc cuộn mịn), không làm tròn từng gói.

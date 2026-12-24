@@ -1,11 +1,24 @@
 import AppKit
+import CastCore
 
-/// Vùng hiện hình Linux, kèm thông báo và nút bấm ở giữa.
+/// Vùng hiện hình Linux và nhận chuột, kèm thông báo và nút bấm ở giữa.
 final class VideoView: NSView {
     private let renderer: VideoRenderer
+    private let input: InputController
     private let label = NSTextField(labelWithString: "")
     private let stack = NSStackView()
     private var actions: [() -> Void] = []
+
+    /// Khác nil khi đang có hình; dùng để đổi tọa độ chuột.
+    var videoSize: CGSize? {
+        didSet { updateLayout() }
+    }
+
+    var mode = Viewport.Mode.fit {
+        didSet { updateLayout() }
+    }
+
+    private var viewport: Viewport?
 
     struct Action {
         let title: String
@@ -32,8 +45,9 @@ final class VideoView: NSView {
         actions[sender.tag]()
     }
 
-    init(renderer: VideoRenderer) {
+    init(renderer: VideoRenderer, input: InputController) {
         self.renderer = renderer
+        self.input = input
         super.init(frame: .zero)
         wantsLayer = true
         label.textColor = .white
@@ -64,17 +78,78 @@ final class VideoView: NSView {
 
     override func layout() {
         super.layout()
-        updateSize()
+        updateLayout()
     }
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        updateSize()
+        updateLayout()
     }
 
-    private func updateSize() {
-        guard let scale = window?.backingScaleFactor else { return }
+    private func updateLayout() {
+        guard let window else { return }
+        let scale = window.backingScaleFactor
         renderer.layer.contentsScale = scale
-        renderer.resize(to: bounds.size, backingScale: scale)
+        renderer.setLayout(viewSize: bounds.size, backingScale: scale, mode: mode)
+        viewport = videoSize.flatMap {
+            Viewport(viewSize: bounds.size, videoSize: $0, backingScale: scale, mode: mode)
+        }
+        window.invalidateCursorRects(for: self)
+    }
+
+    // MARK: - Chuột
+
+    /// Con trỏ đã nằm sẵn trong video nên ẩn con trỏ của macOS trên vùng hình.
+    private static let hiddenCursor = NSCursor(
+        image: NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in true }, hotSpot: .zero)
+
+    override func resetCursorRects() {
+        guard let viewport else { return }
+        addCursorRect(viewport.contentRect.intersection(bounds), cursor: Self.hiddenCursor)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { move(event) }
+    override func mouseDragged(with event: NSEvent) { move(event) }
+    override func rightMouseDragged(with event: NSEvent) { move(event) }
+    override func otherMouseDragged(with event: NSEvent) { move(event) }
+
+    override func mouseDown(with event: NSEvent) { press(.left, event) }
+    override func mouseUp(with event: NSEvent) { release(.left, event) }
+    override func rightMouseDown(with event: NSEvent) { press(.right, event) }
+    override func rightMouseUp(with event: NSEvent) { release(.right, event) }
+    override func otherMouseDown(with event: NSEvent) {
+        if event.buttonNumber == 2 { press(.middle, event) }
+    }
+    override func otherMouseUp(with event: NSEvent) {
+        if event.buttonNumber == 2 { release(.middle, event) }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if viewport?.contentRect.contains(location(of: event)) == true { input.scroll(event) }
+    }
+
+    private func location(of event: NSEvent) -> CGPoint {
+        convert(event.locationInWindow, from: nil)
+    }
+
+    private func move(_ event: NSEvent) {
+        if let viewport { input.move(to: viewport.remotePoint(from: location(of: event))) }
+    }
+
+    private func press(_ button: MouseButton, _ event: NSEvent) {
+        let point = location(of: event)
+        guard let viewport, viewport.contentRect.contains(point) else { return }
+        input.press(button, at: viewport.remotePoint(from: point))
+    }
+
+    private func release(_ button: MouseButton, _ event: NSEvent) {
+        if let viewport { input.release(button, at: viewport.remotePoint(from: location(of: event))) }
     }
 }
