@@ -71,7 +71,10 @@ final class InputController {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "q": return modifiers == .command
-        case "f": return modifiers == [.command, .control]
+        case "f":
+            // macOS tự thêm 🌐F cho mục toàn màn hình, bên cạnh Cmd+Ctrl+F.
+            return modifiers == [.command, .control]
+                || (modifiers.isEmpty && event.modifierFlags.contains(.function))
         case "i": return modifiers == [.command, .shift]
         default: return false
         }

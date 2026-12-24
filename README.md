@@ -16,7 +16,7 @@ scripts/make-app.sh    # creates dist/LinuxCast.app for Apple Silicon and Intel
 | Shortcut | Action |
 |---|---|
 | Cmd | Acts as Ctrl; choose Send Cmd as Super in the LinuxCast menu to change it |
-| Cmd+Ctrl+F | Full screen |
+| Cmd+Ctrl+F or 🌐F | Full screen |
 | Cmd+Shift+I | Statistics |
 | Cmd+Q | Quit |
 
