@@ -3,10 +3,19 @@
 View and control the Linux desktop running on an Android phone from a Mac, over a USB cable.
 
 ## Installation
-Requires macOS 13 or later, Xcode Command Line Tools and `adb` (`brew install --cask android-platform-tools`).
+Requires macOS 13 or later and `adb` (`brew install --cask android-platform-tools`). The phone needs its own
+`linux-cast` server, which is not part of this repository.
+
+1. Download the DMG from [Releases](https://github.com/quanghuuxx/linux-cast-macos/releases), open it and drag
+   LinuxCast to Applications.
+2. The app is not notarized by Apple, so macOS blocks the first launch. Try to open it once, then go to
+   System Settings → Privacy & Security and click Open Anyway.
+
+To build it yourself, with Xcode Command Line Tools:
 
 ```sh
 scripts/make-app.sh    # creates dist/LinuxCast.app for Apple Silicon and Intel
+scripts/make-dmg.sh    # creates the DMG as well
 ```
 
 ## Usage
