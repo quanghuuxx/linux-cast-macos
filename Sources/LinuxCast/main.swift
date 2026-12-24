@@ -3,6 +3,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
     private var session: CastSession?
+    private let adbTunnel = AdbTunnel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = NSWindow(
@@ -29,21 +30,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startSession(renderer: VideoRenderer, view: VideoView) {
-        // Tự tìm điện thoại qua adb sẽ làm ở bước 3.
-        guard let endpoint = Endpoint(arguments: CommandLine.arguments) else {
-            view.message = "Chạy app với --connect HOST:PORT"
-            return
+        let session: CastSession
+        if let endpoint = Endpoint(arguments: CommandLine.arguments) {
+            session = CastSession(tunnel: DirectTunnel(endpoint: endpoint), renderer: renderer)
+        } else {
+            session = CastSession(tunnel: adbTunnel, renderer: renderer)
         }
-        let session = CastSession(host: endpoint.host, port: endpoint.port, renderer: renderer)
-        session.onStatus = { status in
+        session.onStatus = { [weak self] status in
             switch status {
-            case .connecting: view.message = "Đang kết nối…"
-            case .streaming: view.message = nil
-            case let .disconnected(reason): view.message = reason
+            case .connecting: view.show(message: "Đang kết nối…")
+            case .streaming: view.show(message: nil)
+            case let .retrying(error, reconnecting):
+                let title = reconnecting ? "Đang kết nối lại…\n" : ""
+                view.show(message: title + error.localizedDescription, actions: self?.actions(for: error) ?? [])
             }
         }
         session.start()
         self.session = session
+    }
+
+    private func actions(for error: Error) -> [VideoView.Action] {
+        switch error as? AdbError {
+        case .notFound:
+            return [VideoView.Action(title: "Chọn file adb…") { [weak self] in self?.chooseAdb() }]
+        case let .needsChoice(devices):
+            return devices.map { device in
+                VideoView.Action(title: device.displayName) { [weak self] in
+                    self?.adbTunnel.choose(serial: device.serial)
+                    self?.session?.retryNow()
+                }
+            }
+        default:
+            return []
+        }
+    }
+
+    private func chooseAdb() {
+        let panel = NSOpenPanel()
+        panel.message = "Chọn file adb trong thư mục platform-tools"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        UserDefaults.standard.set(url.path, forKey: AdbTunnel.pathKey)
+        session?.retryNow()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        session?.stop()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

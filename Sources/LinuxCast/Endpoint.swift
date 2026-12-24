@@ -3,6 +3,11 @@ struct Endpoint: Equatable {
     let host: String
     let port: UInt16
 
+    init(host: String, port: UInt16) {
+        self.host = host
+        self.port = port
+    }
+
     init?(arguments: [String]) {
         guard let flag = arguments.firstIndex(of: "--connect"), flag + 1 < arguments.count else { return nil }
         let value = arguments[flag + 1]
