@@ -4,3 +4,4 @@ dist/
 .DS_Store
 *.h265
 __pycache__/
+!Tests/**/*.h265
