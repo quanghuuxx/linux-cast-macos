@@ -8,5 +8,10 @@ let package = Package(
         .target(name: "CastCore"),
         .executableTarget(name: "LinuxCast", dependencies: ["CastCore"]),
         .testTarget(name: "CastCoreTests", dependencies: ["CastCore"]),
+        .testTarget(
+            name: "LinuxCastTests",
+            dependencies: ["LinuxCast", "CastCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
