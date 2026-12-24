@@ -104,19 +104,9 @@ final class VideoView: NSView {
         viewport = videoSize.flatMap {
             Viewport(viewSize: bounds.size, videoSize: $0, backingScale: scale, mode: mode)
         }
-        window.invalidateCursorRects(for: self)
     }
 
     // MARK: - Chuột
-
-    /// Con trỏ đã nằm sẵn trong video nên ẩn con trỏ của macOS trên vùng hình.
-    private static let hiddenCursor = NSCursor(
-        image: NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in true }, hotSpot: .zero)
-
-    override func resetCursorRects() {
-        guard let viewport else { return }
-        addCursorRect(viewport.contentRect.intersection(bounds), cursor: Self.hiddenCursor)
-    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
