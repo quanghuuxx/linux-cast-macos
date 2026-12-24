@@ -11,7 +11,7 @@ App macOS hiện desktop Linux từ điện thoại Android qua USB. Ưu tiên s
 
 ## Cấu trúc
 - `Sources/CastCore`: logic thuần (gói tin, tách Annex B, bảng phím và trạng thái phím, đổi tọa độ).
-  Chỉ import Foundation; không AppKit, Metal, VideoToolbox, Network. Mọi thứ ở đây có unit test.
+  Ngoài thư viện chuẩn chỉ dùng CoreGraphics (kiểu hình học); không AppKit, Metal, VideoToolbox, Network. Mọi thứ ở đây có unit test.
 - `Sources/LinuxCast`: phần chạm hệ thống (cửa sổ, `adb`, socket, giải mã, vẽ). Phụ thuộc vào CastCore, không ngược lại.
 - `tools/` (tạo ở bước 2): `mock_server.py`, máy chủ giả lập.
 
