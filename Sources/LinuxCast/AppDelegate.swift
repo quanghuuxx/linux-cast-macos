@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var window: NSWindow?
     private var session: CastSession?
     private var view: VideoView?
+    private let stats = StatsRecorder()
+    private lazy var statsView = StatsView(recorder: stats)
     private let adbTunnel = AdbTunnel()
     private lazy var input = InputController(
         commandMapping: UserDefaults.standard.bool(forKey: Self.commandAsSuperKey) ? .super : .control
@@ -26,8 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.isReleasedWhenClosed = false
         window.center()
         do {
-            let renderer = try VideoRenderer()
+            let renderer = try VideoRenderer(stats: stats)
             let view = VideoView(renderer: renderer, input: input)
+            view.addOverlay(statsView)
             self.view = view
             window.contentView = view
             observeInput(in: window)
@@ -43,9 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func startSession(renderer: VideoRenderer, view: VideoView) {
         let session: CastSession
         if let endpoint = Endpoint(arguments: CommandLine.arguments) {
-            session = CastSession(tunnel: DirectTunnel(endpoint: endpoint), renderer: renderer)
+            session = CastSession(tunnel: DirectTunnel(endpoint: endpoint), renderer: renderer, stats: stats)
         } else {
-            session = CastSession(tunnel: adbTunnel, renderer: renderer)
+            session = CastSession(tunnel: adbTunnel, renderer: renderer, stats: stats)
         }
         session.onStatus = { [weak self] status in
             switch status {
@@ -110,12 +113,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         UserDefaults.standard.set(input.commandMapping == .super, forKey: Self.commandAsSuperKey)
     }
 
+    @objc func toggleStats() { statsView.toggle() }
+
     @objc func useFitMode() { view?.mode = .fit }
     @objc func useActualPixelsMode() { view?.mode = .actualPixels }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleCommandAsSuper): item.state = input.commandMapping == .super ? .on : .off
+        case #selector(toggleStats): item.state = statsView.isShown ? .on : .off
         case #selector(useFitMode): item.state = view?.mode == .fit ? .on : .off
         case #selector(useActualPixelsMode): item.state = view?.mode == .actualPixels ? .on : .off
         default: break

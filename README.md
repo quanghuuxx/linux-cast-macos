@@ -2,7 +2,7 @@
 
 Hiện và điều khiển desktop Linux trên điện thoại Android từ máy Mac, qua cáp USB.
 
-Đang phát triển: app đã tự tìm điện thoại qua `adb`, hiện video, tự nối lại và gửi chuột, phím, cuộn.
+Đang phát triển: app đã tự tìm điện thoại qua `adb`, hiện video, tự nối lại, gửi chuột, phím, cuộn và có bảng thông số (Cmd+Shift+I).
 Phần gửi hình trên điện thoại chưa có, nên hiện chỉ xem được video từ máy chủ giả lập.
 Xem `docs/PLAN.md` và `docs/REVIEW.md`.
 

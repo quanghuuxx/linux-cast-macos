@@ -40,6 +40,8 @@ final class InputControllerTests: XCTestCase {
     func testReservedShortcutsStayInApp() throws {
         XCTAssertFalse(input.handleKey(try key(.keyDown, 12, "q", command)))
         XCTAssertFalse(input.handleKey(try key(.keyDown, 3, "f", command | control)))
+        let shift = NSEvent.ModifierFlags.shift.rawValue | 0x2
+        XCTAssertFalse(input.handleKey(try key(.keyDown, 34, "I", command | shift)))
         XCTAssertEqual(sent, [])
         XCTAssertTrue(input.handleKey(try key(.keyDown, 3, "f", command)))
         XCTAssertEqual(sent, [.key(KeyEvent(code: 33, down: true))])

@@ -69,6 +69,7 @@ final class InputController {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "q": return modifiers == .command
         case "f": return modifiers == [.command, .control]
+        case "i": return modifiers == [.command, .shift]
         default: return false
         }
     }

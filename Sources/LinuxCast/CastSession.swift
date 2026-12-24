@@ -17,6 +17,7 @@ final class CastSession {
 
     private let tunnel: Tunnel
     private let renderer: VideoRenderer
+    private let stats: StatsRecorder
 
     private let wake = DispatchSemaphore(value: 0)
     private let finished = DispatchSemaphore(value: 0)
@@ -37,7 +38,8 @@ final class CastSession {
     private var parameterSets: HEVCParameterSets?
     private var decoder: VideoDecoder?
 
-    init(tunnel: Tunnel, renderer: VideoRenderer) {
+    init(tunnel: Tunnel, renderer: VideoRenderer, stats: StatsRecorder) {
+        self.stats = stats
         self.tunnel = tunnel
         self.renderer = renderer
     }
@@ -134,7 +136,11 @@ final class CastSession {
                     backoff.reset()
                     hasStreamed = true
                     report(.streaming(videoSize: CGSize(width: Int(ack.width), height: Int(ack.height))))
-                case .pong:
+                case let .pong(token):
+                    let now = DispatchTime.now().uptimeNanoseconds
+                    if token <= now {
+                        stats.record { $0.pongReceived(roundTrip: Double(now - token) / 1_000_000_000) }
+                    }
                     linkQueue.async { watchdog.pong(now: Self.now()) }
                 default:
                     if keyframeTimer != nil { handle(message, connection) }
@@ -150,7 +156,9 @@ final class CastSession {
         case let .videoConfig(bytes):
             decodeQueue.async { [self] in configure(bytes) }
         case let .videoFrame(frame):
-            decodeQueue.async { [self] in decode(frame, connection) }
+            let receivedAt = StatsRecorder.now()
+            stats.record { $0.frameReceived(bytes: frame.annexB.count) }
+            decodeQueue.async { [self] in decode(frame, receivedAt: receivedAt, connection) }
         case .helloAck, .cursorShape, .clipboard, .pong:
             break
         }
@@ -163,16 +171,22 @@ final class CastSession {
         decoder = nil
     }
 
-    private func decode(_ frame: VideoFrame, _ connection: Connection) {
+    private func decode(_ frame: VideoFrame, receivedAt: Double, _ connection: Connection) {
         if gate.shouldDecode(isKeyframe: frame.isKeyframe, sequence: frame.sequence) {
             do {
-                renderer.show(try currentDecoder().decode(annexB: frame.annexB))
+                let start = StatsRecorder.now()
+                let image = try currentDecoder().decode(annexB: frame.annexB)
+                stats.record { $0.frameDecoded(duration: StatsRecorder.now() - start) }
+                renderer.show(image, receivedAt: receivedAt)
             } catch {
                 NSLog("LinuxCast: lỗi giải mã khung \(frame.sequence): \(error)")
+                stats.record { $0.frameSkipped() }
                 gate.requireKeyframe()
                 // Phiên giải mã có thể đã hỏng hẳn (chẳng hạn sau khi máy ngủ), nên tạo lại ở khung khóa tới.
                 decoder = nil
             }
+        } else {
+            stats.record { $0.frameSkipped() }
         }
         requestKeyframeIfNeeded(connection)
     }
