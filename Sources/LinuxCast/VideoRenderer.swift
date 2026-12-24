@@ -20,6 +20,7 @@ final class VideoRenderer {
     private var frame: CVPixelBuffer?
     private var viewSize = CGSize.zero
     private var backingScale: CGFloat = 1
+    private var mode = Viewport.Mode.fit
     private var needsDraw = false
 
     init() throws {
@@ -60,8 +61,9 @@ final class VideoRenderer {
         update { self.frame = frame }
     }
 
-    func resize(to viewSize: CGSize, backingScale: CGFloat) {
+    func setLayout(viewSize: CGSize, backingScale: CGFloat, mode: Viewport.Mode) {
         update {
+            self.mode = mode
             self.viewSize = viewSize
             self.backingScale = backingScale
         }
@@ -79,7 +81,7 @@ final class VideoRenderer {
         condition.lock()
         // Có hạn chờ để luồng thoát được khi renderer không còn ai dùng.
         if !needsDraw { _ = condition.wait(until: Date(timeIntervalSinceNow: 1)) }
-        let (shouldDraw, viewSize, scale) = (needsDraw, viewSize, backingScale)
+        let (shouldDraw, viewSize, scale, mode) = (needsDraw, viewSize, backingScale, mode)
         needsDraw = false
         condition.unlock()
 
@@ -98,7 +100,8 @@ final class VideoRenderer {
             condition.unlock()
 
             guard let commands = queue.makeCommandBuffer() else { return }
-            encode(frame, to: drawable.texture, viewSize: viewSize, backingScale: scale, commands: commands)
+            encode(
+                frame, to: drawable.texture, viewSize: viewSize, backingScale: scale, mode: mode, commands: commands)
             commands.present(drawable)
             commands.commit()
         }
@@ -107,7 +110,7 @@ final class VideoRenderer {
     /// Vẽ khung vào `target`, viền đen quanh hình. Không có khung thì tô đen.
     func encode(
         _ frame: CVPixelBuffer?, to target: MTLTexture, viewSize: CGSize, backingScale: CGFloat,
-        commands: MTLCommandBuffer
+        mode: Viewport.Mode, commands: MTLCommandBuffer
     ) {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
@@ -123,7 +126,7 @@ final class VideoRenderer {
               let viewport = Viewport(
                   viewSize: viewSize,
                   videoSize: CGSize(width: CVPixelBufferGetWidth(frame), height: CVPixelBufferGetHeight(frame)),
-                  backingScale: backingScale, mode: .fit
+                  backingScale: backingScale, mode: mode
               )
         else { return }
 

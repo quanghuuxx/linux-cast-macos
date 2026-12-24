@@ -69,6 +69,11 @@ final class Connection {
         shutdown(fd, SHUT_RDWR)
     }
 
+    /// Đóng sau khi mọi gói đã xếp hàng được gửi.
+    func closeAfterSending() {
+        sendQueue.async { [self] in close() }
+    }
+
     private static func currentError() -> POSIXError {
         POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }

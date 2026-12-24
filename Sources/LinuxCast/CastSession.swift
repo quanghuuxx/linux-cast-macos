@@ -6,7 +6,8 @@ import Foundation
 final class CastSession {
     enum Status {
         case connecting
-        case streaming
+        /// Kích thước màn hình Linux do điện thoại báo.
+        case streaming(videoSize: CGSize)
         /// Đang chờ để thử lại. `reconnecting` là true nếu trước đó đã từng có hình.
         case retrying(Error, reconnecting: Bool)
     }
@@ -64,11 +65,16 @@ final class CastSession {
         wake.signal()
     }
 
+    /// Bỏ qua nếu không có kết nối.
+    func send(_ message: ClientMessage) {
+        lock.withLock { connection }?.send(message.encoded())
+    }
+
     /// Kết thúc và dọn `tunnel`. Chờ tối đa 2 giây nên chỉ gọi khi thoát app.
     func stop() {
         lock.withLock {
             isStopped = true
-            connection?.close()
+            connection?.closeAfterSending() // để RELEASE_ALL cuối cùng tới được điện thoại
         }
         wake.signal()
         _ = finished.wait(timeout: .now() + 2)
@@ -127,7 +133,7 @@ final class CastSession {
                     if keyframeTimer == nil { keyframeTimer = startKeyframeTimer(connection) }
                     backoff.reset()
                     hasStreamed = true
-                    report(.streaming)
+                    report(.streaming(videoSize: CGSize(width: Int(ack.width), height: Int(ack.height))))
                 case .pong:
                     linkQueue.async { watchdog.pong(now: Self.now()) }
                 default:
