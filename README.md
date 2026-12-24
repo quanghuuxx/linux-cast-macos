@@ -39,3 +39,9 @@ swift run -c release LinuxCast --connect 127.0.0.1:9999
 
 More documentation, in Vietnamese: `docs/PLAN.md` (requirements and protocol), `docs/REVIEW.md` (corrections to the
 plan) and `PROTOCOL-NOTES.md` (protocol proposals).
+
+## License
+Copyright (C) 2026 quanghuuxx
+
+Released under the [GNU GPL version 3](LICENSE) or later. You may use, modify and share it, but if you distribute this
+app or anything based on its source code, you must provide the source under the same license. There is no warranty.
