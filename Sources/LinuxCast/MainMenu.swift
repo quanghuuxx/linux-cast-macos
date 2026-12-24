@@ -5,6 +5,11 @@ enum MainMenu {
     static func make(target: AppDelegate) -> NSMenu {
         let app = NSMenu()
         add(to: app, "Gửi Cmd thành Super", #selector(AppDelegate.toggleCommandAsSuper), target: target)
+        let speeds = NSMenu()
+        for percent in [10, 25, 50, 75, 100, 150, 200] {
+            add(to: speeds, "\(percent)%", #selector(AppDelegate.setScrollSpeed), target: target, tag: percent)
+        }
+        app.addItem(withTitle: "Tốc độ cuộn", action: nil, keyEquivalent: "").submenu = speeds
         app.addItem(.separator())
         add(to: app, "Thoát LinuxCast", #selector(NSApplication.terminate), key: "q")
 
@@ -27,10 +32,11 @@ enum MainMenu {
 
     private static func add(
         to menu: NSMenu, _ title: String, _ action: Selector, target: AnyObject? = nil,
-        key: String = "", modifiers: NSEvent.ModifierFlags = .command
+        key: String = "", modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0
     ) {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
         item.target = target
+        item.tag = tag
     }
 }
