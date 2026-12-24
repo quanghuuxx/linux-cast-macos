@@ -41,6 +41,16 @@ final class VideoView: NSView {
         }
     }
 
+    /// Đặt `overlay` ở góc trên bên trái.
+    func addOverlay(_ overlay: NSView) {
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(overlay)
+        NSLayoutConstraint.activate([
+            overlay.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            overlay.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 12),
+        ])
+    }
+
     @objc private func performAction(_ sender: NSButton) {
         actions[sender.tag]()
     }

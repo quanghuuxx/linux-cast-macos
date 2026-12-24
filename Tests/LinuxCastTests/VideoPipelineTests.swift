@@ -25,7 +25,7 @@ final class VideoPipelineTests: XCTestCase {
         XCTAssertEqual(CVPixelBufferGetHeight(frame), 256)
 
         // Cửa sổ cao gấp đôi hình: viền đen 128 pixel ở trên và dưới.
-        let renderer = try VideoRenderer()
+        let renderer = try VideoRenderer(stats: StatsRecorder())
         let device = try XCTUnwrap(renderer.layer.device)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: 640, height: 512, mipmapped: false)

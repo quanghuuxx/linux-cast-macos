@@ -12,6 +12,8 @@ enum MainMenu {
         add(to: view, "Vừa cửa sổ", #selector(AppDelegate.useFitMode), target: target)
         add(to: view, "Kích thước thật (1:1)", #selector(AppDelegate.useActualPixelsMode), target: target)
         view.addItem(.separator())
+        add(to: view, "Bảng thông số", #selector(AppDelegate.toggleStats), target: target,
+            key: "i", modifiers: [.command, .shift])
         add(to: view, "Toàn màn hình", #selector(NSWindow.toggleFullScreen), key: "f", modifiers: [.command, .control])
 
         let menu = NSMenu()

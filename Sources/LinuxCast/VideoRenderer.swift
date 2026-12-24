@@ -15,15 +15,19 @@ final class VideoRenderer {
     private let pipeline: MTLRenderPipelineState
     private let textureCache: CVMetalTextureCache
 
+    private let stats: StatsRecorder
     private let condition = NSCondition()
     // Các biến dưới đây chỉ dùng khi giữ `condition`.
     private var frame: CVPixelBuffer?
+    private var receivedAt = 0.0
+    private var hasNewFrame = false
     private var viewSize = CGSize.zero
     private var backingScale: CGFloat = 1
     private var mode = Viewport.Mode.fit
-    private var needsDraw = false
+    private var needsRedraw = false
 
-    init() throws {
+    init(stats: StatsRecorder) throws {
+        self.stats = stats
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             throw VideoRendererError.metalUnavailable
         }
@@ -57,8 +61,16 @@ final class VideoRenderer {
         thread.start()
     }
 
-    func show(_ frame: CVPixelBuffer) {
-        update { self.frame = frame }
+    /// `receivedAt` là lúc nhận đủ khung, theo `StatsRecorder.now()`.
+    func show(_ frame: CVPixelBuffer, receivedAt: Double) {
+        var replaced = false
+        update {
+            replaced = hasNewFrame
+            self.frame = frame
+            self.receivedAt = receivedAt
+            hasNewFrame = true
+        }
+        if replaced { stats.record { $0.frameReplaced() } }
     }
 
     func setLayout(viewSize: CGSize, backingScale: CGFloat, mode: Viewport.Mode) {
@@ -66,13 +78,13 @@ final class VideoRenderer {
             self.mode = mode
             self.viewSize = viewSize
             self.backingScale = backingScale
+            needsRedraw = true
         }
     }
 
     private func update(_ change: () -> Void) {
         condition.lock()
         change()
-        needsDraw = true
         condition.signal()
         condition.unlock()
     }
@@ -80,9 +92,9 @@ final class VideoRenderer {
     private func drawNext() {
         condition.lock()
         // Có hạn chờ để luồng thoát được khi renderer không còn ai dùng.
-        if !needsDraw { _ = condition.wait(until: Date(timeIntervalSinceNow: 1)) }
-        let (shouldDraw, viewSize, scale, mode) = (needsDraw, viewSize, backingScale, mode)
-        needsDraw = false
+        if !hasNewFrame, !needsRedraw { _ = condition.wait(until: Date(timeIntervalSinceNow: 1)) }
+        let (shouldDraw, viewSize, scale, mode) = (hasNewFrame || needsRedraw, viewSize, backingScale, mode)
+        needsRedraw = false
         condition.unlock()
 
         guard shouldDraw, viewSize.width > 0, viewSize.height > 0 else { return }
@@ -91,19 +103,28 @@ final class VideoRenderer {
             if layer.drawableSize != size { layer.drawableSize = size }
             guard let drawable = layer.nextDrawable() else {
                 // Hết hạn chờ (cửa sổ bị che): thử lại để không mất khung cuối khi màn hình đứng yên.
-                update {}
+                update { needsRedraw = true }
                 return
             }
             // Chờ drawable có thể lâu, nên lấy khung sau đó để luôn vẽ khung mới nhất.
             condition.lock()
-            let frame = self.frame
+            let (frame, isNew, receivedAt) = (self.frame, hasNewFrame, self.receivedAt)
+            hasNewFrame = false
             condition.unlock()
 
             guard let commands = queue.makeCommandBuffer() else { return }
             encode(
                 frame, to: drawable.texture, viewSize: viewSize, backingScale: scale, mode: mode, commands: commands)
+            if isNew {
+                drawable.addPresentedHandler { [stats] drawable in
+                    // Bằng 0 nghĩa là khung không được đưa lên màn hình.
+                    guard drawable.presentedTime > 0 else { return }
+                    stats.record { $0.frameDisplayed(latency: drawable.presentedTime - receivedAt) }
+                }
+            }
             commands.present(drawable)
             commands.commit()
+            if isNew { stats.record { $0.frameSubmitted(latency: StatsRecorder.now() - receivedAt) } }
         }
     }
 
