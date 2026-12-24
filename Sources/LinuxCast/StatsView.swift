@@ -30,7 +30,7 @@ final class StatsView: NSView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) không được dùng") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -40,7 +40,7 @@ final class StatsView: NSView {
         timer = nil
         guard isShown else { return }
         _ = recorder.snapshot() // bỏ số đo dồn lại từ lúc bảng còn ẩn
-        label.stringValue = "Đang đo…"
+        label.stringValue = "Measuring…"
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.label.stringValue = Self.text(for: self.recorder.snapshot())
@@ -54,18 +54,18 @@ final class StatsView: NSView {
             value.map { String(format: "%.1f ms", $0 * 1000) } ?? "–"
         }
         func timing(_ value: StreamStats.Timing?) -> String {
-            value.map { "\(milliseconds($0.average)), đỉnh \(milliseconds($0.peak))" } ?? "–"
+            value.map { "\(milliseconds($0.average)), peak \(milliseconds($0.peak))" } ?? "–"
         }
         return [
-            ("Khung hình", String(format: "%.0f fps", stats.framesPerSecond)),
-            ("Băng thông", String(format: "%.1f Mbps", stats.megabitsPerSecond)),
-            ("Giải mã", timing(stats.decode)),
-            ("Nhận → Metal", timing(stats.receiveToSubmit)),
-            ("Nhận → hiện", timing(stats.receiveToDisplay)),
-            ("PING khứ hồi", milliseconds(stats.roundTrip)),
-            ("Khung bị bỏ", "\(stats.replacedFrames) không kịp vẽ, \(stats.skippedFrames) không giải mã"),
+            ("Frame rate", String(format: "%.0f fps", stats.framesPerSecond)),
+            ("Bandwidth", String(format: "%.1f Mbps", stats.megabitsPerSecond)),
+            ("Decode", timing(stats.decode)),
+            ("Receive → Metal", timing(stats.receiveToSubmit)),
+            ("Receive → display", timing(stats.receiveToDisplay)),
+            ("PING round trip", milliseconds(stats.roundTrip)),
+            ("Dropped frames", "\(stats.replacedFrames) not drawn, \(stats.skippedFrames) not decoded"),
         ]
-        .map { $0.0.padding(toLength: 14, withPad: " ", startingAt: 0) + $0.1 }
+        .map { $0.0.padding(toLength: 19, withPad: " ", startingAt: 0) + $0.1 }
         .joined(separator: "\n")
     }
 }

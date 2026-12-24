@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Điện thoại giả lập: phát file H.265 theo giao thức phiên bản 1 (docs/PLAN.md, mục 5)."""
+"""Mock phone: streams an H.265 file over protocol version 1 (docs/PLAN.md, section 5)."""
 import argparse
 import re
 import socket
@@ -55,7 +55,7 @@ class Client:
         while len(data) < count:
             part = self.sock.recv(count - len(data))
             if not part:
-                raise ConnectionError("app đã đóng kết nối")
+                raise ConnectionError("the app closed the connection")
             data += part
         return data
 
@@ -67,8 +67,8 @@ class Client:
         kind, payload = self.receive_packet()
         magic, version, width, height, fps, bitrate, caps = struct.unpack("<4sHHHHII", payload)
         if kind != HELLO or magic != b"LCST" or version != 1:
-            raise ConnectionError("HELLO không hợp lệ")
-        print(f"HELLO {width}x{height} {fps} fps, {bitrate} bit/giây, caps {caps}", flush=True)
+            raise ConnectionError("invalid HELLO")
+        print(f"HELLO {width}x{height} {fps} fps, {bitrate} bit/s, caps {caps}", flush=True)
         width, height = self.args.size
         self.send(HELLO_ACK, struct.pack("<HHHHB3xI", 1, width, height, self.args.fps, 1, 0))
         self.send(VIDEO_CONFIG, self.config)
@@ -86,17 +86,17 @@ class Client:
         elif kind == MOUSE_MOVE:
             print("MOUSE_MOVE x=%.1f y=%.1f" % struct.unpack("<ff", payload), flush=True)
         elif kind == MOUSE_BUTTON:
-            print("MOUSE_BUTTON nút=%d nhấn=%d" % struct.unpack("<BB", payload), flush=True)
+            print("MOUSE_BUTTON button=%d down=%d" % struct.unpack("<BB", payload), flush=True)
         elif kind == SCROLL:
             print("SCROLL dx=%.1f dy=%.1f" % struct.unpack("<ff", payload), flush=True)
         elif kind == KEY:
-            print("KEY mã=%d nhấn=%d" % struct.unpack("<HB", payload), flush=True)
+            print("KEY code=%d down=%d" % struct.unpack("<HB", payload), flush=True)
         elif kind == RELEASE_ALL:
             print("RELEASE_ALL", flush=True)
         elif kind in (TEXT, CLIPBOARD):
             print("TEXT" if kind == TEXT else "CLIPBOARD", repr(payload.decode()), flush=True)
         else:
-            print(f"Gói lạ 0x{kind:02x}, {len(payload)} byte", flush=True)
+            print(f"Unknown packet 0x{kind:02x}, {len(payload)} bytes", flush=True)
 
     def stream(self):
         args, index, sequence, start = self.args, 0, 0, time.perf_counter()
@@ -106,20 +106,20 @@ class Client:
                     self.keyframe_requested.clear()
                     index = 0  # file mẫu thường chỉ có một khung khóa, ở đầu
                 if sequence == args.stall_at:
-                    print("Thử lỗi: ngừng gửi hình 10 giây", flush=True)
+                    print("Fault: no frames for 10 seconds", flush=True)
                     time.sleep(10)
                     start += 10
                 is_key, frame = self.frames[index]
                 payload = struct.pack("<QI", sequence * 1_000_000 // args.fps, sequence) + frame
                 if sequence == args.disconnect_at:
-                    print("Thử lỗi: ngắt giữa một khung", flush=True)
+                    print("Fault: disconnecting mid-frame", flush=True)
                     header = struct.pack("<BBHI", VIDEO_FRAME, int(is_key), 0, len(payload))
                     with self.send_lock:
                         self.sock.sendall(header + payload[:len(payload) // 2])
                         self.sock.shutdown(socket.SHUT_RDWR)
                     return
                 if sequence == args.drop_frame:
-                    print(f"Thử lỗi: bỏ khung {sequence}", flush=True)
+                    print(f"Fault: dropping frame {sequence}", flush=True)
                 else:
                     self.send(VIDEO_FRAME, payload, flags=int(is_key))
                 index = (index + 1) % len(self.frames)
@@ -136,20 +136,20 @@ def size(text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("video", help="file .h265 dạng Annex B")
+    parser.add_argument("video", help="Annex B .h265 file")
     parser.add_argument("--port", type=int, default=9999)
     parser.add_argument("--fps", type=int, default=60)
-    parser.add_argument("--size", type=size, default=(1920, 1080), help="kích thước báo trong HELLO_ACK")
-    faults = parser.add_argument_group("thử lỗi (KHUNG là số thứ tự khung, tính từ 0 ở mỗi kết nối)")
-    faults.add_argument("--disconnect-at", type=int, metavar="KHUNG", help="ngắt khi đang gửi dở khung này")
-    faults.add_argument("--stall-at", type=int, metavar="KHUNG", help="ngừng gửi hình 10 giây trước khung này")
-    faults.add_argument("--drop-frame", type=int, metavar="KHUNG", help="không gửi khung này")
-    faults.add_argument("--chunk", type=int, metavar="BYTE", help="chia mỗi gói thành các mẩu nhỏ")
-    faults.add_argument("--no-pong", action="store_true", help="không trả lời PING")
+    parser.add_argument("--size", type=size, default=(1920, 1080), help="size reported in HELLO_ACK")
+    faults = parser.add_argument_group("fault injection (FRAME counts from 0 on each connection)")
+    faults.add_argument("--disconnect-at", type=int, metavar="FRAME", help="disconnect halfway through this frame")
+    faults.add_argument("--stall-at", type=int, metavar="FRAME", help="send no frames for 10 seconds before this one")
+    faults.add_argument("--drop-frame", type=int, metavar="FRAME", help="do not send this frame")
+    faults.add_argument("--chunk", type=int, metavar="BYTES", help="split every packet into small chunks")
+    faults.add_argument("--no-pong", action="store_true", help="do not answer PING")
     args = parser.parse_args()
 
     config, frames = load_video(args.video)
-    print(f"{len(frames)} khung, nghe ở 127.0.0.1:{args.port}", flush=True)
+    print(f"{len(frames)} frames, listening on 127.0.0.1:{args.port}", flush=True)
     with socket.socket() as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind(("127.0.0.1", args.port))
@@ -161,7 +161,7 @@ def main():
             try:
                 client.run()
             except (OSError, struct.error) as error:
-                print(f"Kết thúc kết nối: {error}", flush=True)
+                print(f"Connection ended: {error}", flush=True)
             finally:
                 client.closed.set()
                 sock.close()

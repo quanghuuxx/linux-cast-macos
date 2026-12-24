@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             observeInput(in: window)
             startSession(renderer: renderer, view: view)
         } catch {
-            window.contentView = NSTextField(labelWithString: "Không khởi tạo được Metal: \(error)")
+            window.contentView = NSTextField(labelWithString: "Could not start Metal: \(error)")
         }
         window.makeKeyAndOrderFront(nil)
         self.window = window
@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         session.onStatus = { [weak self] status in
             switch status {
             case .connecting:
-                view.show(message: "Đang kết nối…")
+                view.show(message: "Connecting…")
             case let .streaming(videoSize):
                 view.show(message: nil)
                 view.videoSize = videoSize
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             case let .retrying(error, reconnecting):
                 self?.input.isEnabled = false
                 view.videoSize = nil
-                let title = reconnecting ? "Đang kết nối lại…\n" : ""
+                let title = reconnecting ? "Reconnecting…\n" : ""
                 view.show(message: title + error.localizedDescription, actions: self?.actions(for: error) ?? [])
             }
         }
@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func actions(for error: Error) -> [VideoView.Action] {
         switch error as? AdbError {
         case .notFound:
-            return [VideoView.Action(title: "Chọn file adb…") { [weak self] in self?.chooseAdb() }]
+            return [VideoView.Action(title: "Choose adb File…") { [weak self] in self?.chooseAdb() }]
         case let .needsChoice(devices):
             return devices.map { device in
                 VideoView.Action(title: device.displayName) { [weak self] in
@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func chooseAdb() {
         let panel = NSOpenPanel()
-        panel.message = "Chọn file adb trong thư mục platform-tools"
+        panel.message = "Choose the adb file in the platform-tools folder"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         UserDefaults.standard.set(url.path, forKey: AdbTunnel.pathKey)
         session?.retryNow()

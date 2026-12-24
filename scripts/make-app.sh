@@ -35,4 +35,4 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 
 codesign --force --sign - "$app"
-echo "Xong: $app"
+echo "Done: $app"

@@ -37,7 +37,7 @@ final class PacketParserTests: XCTestCase {
 
     func testDecodesEveryTypeAndSkipsUnknown() throws {
         let messages = try expected
-        guard case let .helloAck(ack) = messages[0] else { return XCTFail("cần HELLO_ACK") }
+        guard case let .helloAck(ack) = messages[0] else { return XCTFail("expected HELLO_ACK") }
         XCTAssertEqual(ack.version, 1)
         XCTAssertEqual(ack.width, 1920)
         XCTAssertEqual(ack.height, 1080)
@@ -47,13 +47,13 @@ final class PacketParserTests: XCTestCase {
 
         XCTAssertEqual(messages[1], .videoConfig([0, 0, 1, 0x40]))
 
-        guard case let .videoFrame(frame) = messages[2] else { return XCTFail("cần VIDEO_FRAME") }
+        guard case let .videoFrame(frame) = messages[2] else { return XCTFail("expected VIDEO_FRAME") }
         XCTAssertTrue(frame.isKeyframe)
         XCTAssertEqual(frame.ptsMicroseconds, 0x0201)
         XCTAssertEqual(frame.sequence, 7)
         XCTAssertEqual(frame.annexB, [0xAA, 0xBB])
 
-        guard case let .cursorShape(cursor) = messages[3] else { return XCTFail("cần CURSOR_SHAPE") }
+        guard case let .cursorShape(cursor) = messages[3] else { return XCTFail("expected CURSOR_SHAPE") }
         XCTAssertEqual([cursor.width, cursor.height, cursor.hotX, cursor.hotY], [1, 1, 3, 4])
         XCTAssertEqual(cursor.pixels, [10, 20, 30, 255])
 
@@ -70,7 +70,7 @@ final class PacketParserTests: XCTestCase {
                 parser.append(stream[start..<min(start + size, stream.count)])
                 while let message = try parser.next() { messages.append(message) }
             }
-            XCTAssertEqual(messages, expected, "mẩu \(size) byte")
+            XCTAssertEqual(messages, expected, "\(size)-byte chunks")
         }
     }
 

@@ -28,17 +28,17 @@ enum AdbError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notFound:
-            return "Không tìm thấy adb.\nCài bằng Homebrew: brew install --cask android-platform-tools\nhoặc chọn file adb có sẵn."
+            return "adb was not found.\nInstall it with Homebrew: brew install --cask android-platform-tools\nor choose an existing adb file."
         case .noDevice:
-            return "Không thấy điện thoại.\nCắm cáp USB và bật Gỡ lỗi USB trên điện thoại."
+            return "No phone found.\nConnect the USB cable and turn on USB debugging on the phone."
         case .unauthorized:
-            return "Hãy bấm Cho phép gỡ lỗi USB trên điện thoại."
+            return "Allow USB debugging on the phone."
         case .offline:
-            return "Điện thoại chưa sẵn sàng. Thử rút cáp rồi cắm lại."
+            return "The phone is not ready. Try unplugging and reconnecting the cable."
         case .needsChoice:
-            return "Có nhiều điện thoại. Chọn máy cần dùng:"
+            return "More than one phone is connected. Choose one:"
         case let .commandFailed(message):
-            return "adb báo lỗi: \(message)"
+            return "adb error: \(message)"
         }
     }
 }
@@ -86,7 +86,7 @@ final class AdbTunnel: Tunnel {
 
         let output = try Self.run(adb, ["-s", device.serial, "forward", "tcp:0", "localabstract:linux-cast"])
         guard let port = UInt16(output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            throw AdbError.commandFailed("không đọc được cổng từ \"\(output)\"")
+            throw AdbError.commandFailed("could not read the port from \"\(output)\"")
         }
         forward = (adb, device.serial, port)
         return Endpoint(host: "127.0.0.1", port: port)
@@ -120,7 +120,7 @@ final class AdbTunnel: Tunnel {
         process.waitUntilExit()
         guard process.terminationStatus == 0, process.terminationReason == .exit else {
             let message = errorText.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw AdbError.commandFailed(message.isEmpty ? "lệnh \(arguments.joined(separator: " ")) thất bại" : message)
+            throw AdbError.commandFailed(message.isEmpty ? "command \(arguments.joined(separator: " ")) failed" : message)
         }
         return text
     }

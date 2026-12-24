@@ -179,7 +179,7 @@ final class CastSession {
                 stats.record { $0.frameDecoded(duration: StatsRecorder.now() - start) }
                 renderer.show(image, receivedAt: receivedAt)
             } catch {
-                NSLog("LinuxCast: lỗi giải mã khung \(frame.sequence): \(error)")
+                NSLog("LinuxCast: failed to decode frame \(frame.sequence): \(error)")
                 stats.record { $0.frameSkipped() }
                 gate.requireKeyframe()
                 // Phiên giải mã có thể đã hỏng hẳn (chẳng hạn sau khi máy ngủ), nên tạo lại ở khung khóa tới.
@@ -232,11 +232,11 @@ enum CastSessionError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedPhone: return "Phiên bản hoặc kiểu nén của điện thoại không được hỗ trợ"
-        case .missingVideoConfig: return "Chưa có thông tin giải mã"
-        case .serverNotRunning: return "Chưa thấy linux-cast chạy trên điện thoại."
-        case .noReply: return "Điện thoại không trả lời."
-        case .closed: return "Điện thoại đã đóng kết nối."
+        case .unsupportedPhone: return "The phone's protocol version or video codec is not supported."
+        case .missingVideoConfig: return "No decoder configuration received yet."
+        case .serverNotRunning: return "linux-cast is not running on the phone."
+        case .noReply: return "The phone is not responding."
+        case .closed: return "The phone closed the connection."
         }
     }
 }

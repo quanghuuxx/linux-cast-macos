@@ -1,38 +1,41 @@
 # LinuxCast
 
-Hiện và điều khiển desktop Linux trên điện thoại Android từ máy Mac, qua cáp USB.
+View and control the Linux desktop running on an Android phone from a Mac, over a USB cable.
 
-## Cài đặt
-Cần macOS 13 trở lên, Xcode Command Line Tools và `adb` (`brew install --cask android-platform-tools`).
+## Installation
+Requires macOS 13 or later, Xcode Command Line Tools and `adb` (`brew install --cask android-platform-tools`).
 
 ```sh
-scripts/make-app.sh    # tạo dist/LinuxCast.app, chạy trên Apple Silicon và Intel
+scripts/make-app.sh    # creates dist/LinuxCast.app for Apple Silicon and Intel
 ```
 
-## Sử dụng
-1. Bật Gỡ lỗi USB trên điện thoại, cắm cáp và bật máy chủ `linux-cast` trên điện thoại.
-2. Mở `LinuxCast.app`. App tự tìm điện thoại và tự nối lại khi mất kết nối.
+## Usage
+1. Turn on USB debugging on the phone, connect the cable and start the `linux-cast` server on the phone.
+2. Open `LinuxCast.app`. It finds the phone by itself and reconnects when the link drops.
 
-| Phím | Tác dụng |
+| Shortcut | Action |
 |---|---|
-| Cmd | Thành Ctrl; đổi thành Super trong menu LinuxCast |
-| Cmd+Ctrl+F | Toàn màn hình |
-| Cmd+Shift+I | Bảng thông số |
-| Cmd+Q | Thoát |
+| Cmd | Acts as Ctrl; choose Send Cmd as Super in the LinuxCast menu to change it |
+| Cmd+Ctrl+F | Full screen |
+| Cmd+Shift+I | Statistics |
+| Cmd+Q | Quit |
 
-Các phím khác được gửi sang Linux, trừ tổ hợp macOS chiếm trước như Cmd+Tab. Chế độ 1:1 nằm trong menu Hiển thị, tốc độ cuộn nằm trong menu LinuxCast.
+All other keys go to Linux, except shortcuts macOS takes first, such as Cmd+Tab. Actual Size (1:1) is in the View menu
+and Scroll Speed is in the LinuxCast menu.
 
-## Phát triển
+## Development
 ```sh
 swift build
-swift test             # cần Xcode đầy đủ
+swift test             # requires full Xcode
 ```
 
-Thử không cần điện thoại: tạo `sample.h265` bằng lệnh ffmpeg ở mục 9 của `docs/PLAN.md`, rồi chạy ở hai cửa sổ Terminal:
+To try the app without a phone, create `sample.h265` with the ffmpeg command in section 9 of `docs/PLAN.md`, then run
+these in two Terminal windows:
 
 ```sh
 python3 tools/mock_server.py sample.h265
 swift run -c release LinuxCast --connect 127.0.0.1:9999
 ```
 
-Tài liệu: `docs/PLAN.md` (yêu cầu và giao thức), `docs/REVIEW.md` (chỗ sửa so với plan), `PROTOCOL-NOTES.md` (đề xuất giao thức).
+More documentation, in Vietnamese: `docs/PLAN.md` (requirements and protocol), `docs/REVIEW.md` (corrections to the
+plan) and `PROTOCOL-NOTES.md` (protocol proposals).

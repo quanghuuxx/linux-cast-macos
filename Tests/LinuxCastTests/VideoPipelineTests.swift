@@ -53,7 +53,7 @@ final class VideoPipelineTests: XCTestCase {
             for y in [140, 370] { // một điểm trong mỗi lát
                 let actual = pixel(column * 128 + 64, y)
                 for (a, e) in zip(actual, expected) {
-                    XCTAssertLessThanOrEqual(abs(a - e), 3, "cột \(column), y \(y): \(actual), cần \(expected)")
+                    XCTAssertLessThanOrEqual(abs(a - e), 3, "column \(column), y \(y): \(actual), expected \(expected)")
                 }
             }
         }
