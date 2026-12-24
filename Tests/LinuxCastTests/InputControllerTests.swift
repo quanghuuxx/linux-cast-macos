@@ -82,7 +82,7 @@ final class InputControllerTests: XCTestCase {
     func testLastMoveIsSentAfterDelay() {
         input.move(to: (1, 1))
         input.move(to: (2, 2))
-        let done = expectation(description: "đã gửi vị trí cuối")
+        let done = expectation(description: "last position sent")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { done.fulfill() }
         wait(for: [done], timeout: 1)
         XCTAssertEqual(sent, [.mouseMove(x: 1, y: 1), .mouseMove(x: 2, y: 2)])

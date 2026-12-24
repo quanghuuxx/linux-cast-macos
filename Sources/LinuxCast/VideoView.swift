@@ -82,7 +82,7 @@ final class VideoView: NSView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) không được dùng") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func makeBackingLayer() -> CALayer { renderer.layer }
 
