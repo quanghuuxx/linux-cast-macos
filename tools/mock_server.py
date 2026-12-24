@@ -78,7 +78,8 @@ class Client:
 
     def handle(self, kind, payload):
         if kind == PING:
-            self.send(PONG, payload)
+            if not self.args.no_pong:
+                self.send(PONG, payload)
         elif kind == REQUEST_KEYFRAME:
             print("REQUEST_KEYFRAME", flush=True)
             self.keyframe_requested.set()
@@ -144,6 +145,7 @@ def main():
     faults.add_argument("--stall-at", type=int, metavar="KHUNG", help="ngừng gửi hình 10 giây trước khung này")
     faults.add_argument("--drop-frame", type=int, metavar="KHUNG", help="không gửi khung này")
     faults.add_argument("--chunk", type=int, metavar="BYTE", help="chia mỗi gói thành các mẩu nhỏ")
+    faults.add_argument("--no-pong", action="store_true", help="không trả lời PING")
     args = parser.parse_args()
 
     config, frames = load_video(args.video)

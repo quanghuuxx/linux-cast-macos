@@ -1,20 +1,34 @@
 import CastCore
 import Foundation
 
-/// Một phiên xem: nhận gói trên luồng mạng, giải mã trên hàng đợi riêng, giao khung cho `renderer` vẽ.
+/// Giữ kết nối tới điện thoại, tự nối lại khi mất.
+/// Nhận gói trên luồng mạng, giải mã trên hàng đợi riêng, giao khung cho `renderer` vẽ.
 final class CastSession {
     enum Status {
         case connecting
         case streaming
-        case disconnected(String)
+        /// Đang chờ để thử lại. `reconnecting` là true nếu trước đó đã từng có hình.
+        case retrying(Error, reconnecting: Bool)
     }
 
     /// Luôn được gọi trên luồng chính.
     var onStatus: ((Status) -> Void)?
 
-    private let host: String
-    private let port: UInt16
+    private let tunnel: Tunnel
     private let renderer: VideoRenderer
+
+    private let wake = DispatchSemaphore(value: 0)
+    private let finished = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    // Hai biến dưới đây chỉ dùng khi giữ `lock`.
+    private var isStopped = false
+    private var connection: Connection?
+
+    // Hai biến dưới đây chỉ dùng trên luồng mạng.
+    private var backoff = ReconnectBackoff()
+    private var hasStreamed = false
+
+    private let linkQueue = DispatchQueue(label: "linuxcast.link")
 
     // Các biến dưới đây chỉ dùng trên `decodeQueue`.
     private let decodeQueue = DispatchQueue(label: "linuxcast.decode", qos: .userInteractive)
@@ -22,30 +36,73 @@ final class CastSession {
     private var parameterSets: HEVCParameterSets?
     private var decoder: VideoDecoder?
 
-    init(host: String, port: UInt16, renderer: VideoRenderer) {
-        self.host = host
-        self.port = port
+    init(tunnel: Tunnel, renderer: VideoRenderer) {
+        self.tunnel = tunnel
         self.renderer = renderer
     }
 
     func start() {
         report(.connecting)
         let thread = Thread { [self] in
-            do {
-                try run()
-                report(.disconnected("Điện thoại đã đóng kết nối"))
-            } catch {
-                report(.disconnected("Mất kết nối: \(error.localizedDescription)"))
+            while !lock.withLock({ isStopped }) {
+                do {
+                    try connectOnce()
+                } catch {
+                    report(.retrying(error, reconnecting: hasStreamed))
+                }
+                _ = wake.wait(timeout: .now() + backoff.nextDelay())
             }
+            finished.signal()
         }
         thread.name = "linuxcast.network"
         thread.qualityOfService = .userInteractive
         thread.start()
     }
 
-    private func run() throws {
-        let connection = try Connection(host: host, port: port)
-        defer { connection.close() }
+    /// Thử lại ngay, không chờ hết khoảng nghỉ.
+    func retryNow() {
+        wake.signal()
+    }
+
+    /// Kết thúc và dọn `tunnel`. Chờ tối đa 2 giây nên chỉ gọi khi thoát app.
+    func stop() {
+        lock.withLock {
+            isStopped = true
+            connection?.close()
+        }
+        wake.signal()
+        _ = finished.wait(timeout: .now() + 2)
+    }
+
+    /// Chạy tới khi mất kết nối; luôn kết thúc bằng lỗi, trừ khi `stop` được gọi.
+    private func connectOnce() throws {
+        let endpoint = try tunnel.open()
+        defer { tunnel.close() }
+        let connection = try Connection(host: endpoint.host, port: endpoint.port)
+        let shouldRun = lock.withLock {
+            self.connection = connection
+            return !isStopped
+        }
+        defer { lock.withLock { self.connection = nil } }
+        guard shouldRun else { return }
+        decodeQueue.async { [self] in gate = FrameGate() }
+
+        // Các biến `watchdog` và `expired` chỉ dùng trên `linkQueue`.
+        var watchdog = LinkWatchdog(now: Self.now())
+        var expired = false
+        let linkTimer = DispatchSource.makeTimerSource(queue: linkQueue)
+        linkTimer.setEventHandler {
+            if watchdog.isExpired(now: Self.now()) {
+                expired = true
+                connection.close()
+            } else if watchdog.isAcknowledged {
+                connection.send(ClientMessage.ping(token: DispatchTime.now().uptimeNanoseconds).encoded())
+            }
+        }
+        linkTimer.schedule(deadline: .now() + 1, repeating: 1)
+        linkTimer.resume()
+        defer { linkTimer.cancel() }
+
         connection.send(ClientMessage.hello(
             width: 1920, height: 1080, fps: 60, bitrate: 20_000_000, capabilities: []
         ).encoded())
@@ -58,20 +115,28 @@ final class CastSession {
         defer { buffer.deallocate() }
         while true {
             let count = try connection.receive(into: buffer)
-            if count == 0 { return }
+            if count == 0 { break }
             parser.append(buffer[..<count])
             while let message = try parser.next() {
-                if case let .helloAck(ack) = message {
+                switch message {
+                case let .helloAck(ack):
                     guard ack.version == ProtocolLimits.version, ack.codec == HelloAck.codecHEVC else {
                         throw CastSessionError.unsupportedPhone
                     }
+                    linkQueue.async { watchdog.acknowledge(now: Self.now()) }
                     if keyframeTimer == nil { keyframeTimer = startKeyframeTimer(connection) }
+                    backoff.reset()
+                    hasStreamed = true
                     report(.streaming)
-                } else if keyframeTimer != nil {
-                    handle(message, connection)
+                case .pong:
+                    linkQueue.async { watchdog.pong(now: Self.now()) }
+                default:
+                    if keyframeTimer != nil { handle(message, connection) }
                 }
             }
         }
+        if linkQueue.sync(execute: { expired }) { throw CastSessionError.noReply }
+        throw keyframeTimer == nil ? CastSessionError.serverNotRunning : CastSessionError.closed
     }
 
     private func handle(_ message: ServerMessage, _ connection: Connection) {
@@ -88,27 +153,30 @@ final class CastSession {
     private func configure(_ bytes: [UInt8]) {
         guard let sets = HEVCParameterSets(annexB: bytes), sets != parameterSets else { return }
         gate.requireKeyframe()
-        do {
-            decoder = try VideoDecoder(parameterSets: sets)
-            parameterSets = sets
-        } catch {
-            decoder = nil
-            parameterSets = nil
-            NSLog("LinuxCast: không tạo được bộ giải mã: \(error)")
-        }
+        parameterSets = sets
+        decoder = nil
     }
 
     private func decode(_ frame: VideoFrame, _ connection: Connection) {
         if gate.shouldDecode(isKeyframe: frame.isKeyframe, sequence: frame.sequence) {
             do {
-                guard let decoder else { throw CastSessionError.missingVideoConfig }
-                renderer.show(try decoder.decode(annexB: frame.annexB))
+                renderer.show(try currentDecoder().decode(annexB: frame.annexB))
             } catch {
                 NSLog("LinuxCast: lỗi giải mã khung \(frame.sequence): \(error)")
                 gate.requireKeyframe()
+                // Phiên giải mã có thể đã hỏng hẳn (chẳng hạn sau khi máy ngủ), nên tạo lại ở khung khóa tới.
+                decoder = nil
             }
         }
         requestKeyframeIfNeeded(connection)
+    }
+
+    private func currentDecoder() throws -> VideoDecoder {
+        if let decoder { return decoder }
+        guard let parameterSets else { throw CastSessionError.missingVideoConfig }
+        let decoder = try VideoDecoder(parameterSets: parameterSets)
+        self.decoder = decoder
+        return decoder
     }
 
     /// Để vẫn xin lại được khung khóa khi màn hình đứng yên, không có khung nào tới.
@@ -121,9 +189,13 @@ final class CastSession {
     }
 
     private func requestKeyframeIfNeeded(_ connection: Connection) {
-        if gate.shouldRequestKeyframe(now: ProcessInfo.processInfo.systemUptime) {
+        if gate.shouldRequestKeyframe(now: Self.now()) {
             connection.send(ClientMessage.requestKeyframe.encoded())
         }
+    }
+
+    private static func now() -> Double {
+        ProcessInfo.processInfo.systemUptime
     }
 
     private func report(_ status: Status) {
@@ -134,11 +206,17 @@ final class CastSession {
 enum CastSessionError: LocalizedError {
     case unsupportedPhone
     case missingVideoConfig
+    case serverNotRunning
+    case noReply
+    case closed
 
     var errorDescription: String? {
         switch self {
         case .unsupportedPhone: return "Phiên bản hoặc kiểu nén của điện thoại không được hỗ trợ"
         case .missingVideoConfig: return "Chưa có thông tin giải mã"
+        case .serverNotRunning: return "Chưa thấy linux-cast chạy trên điện thoại."
+        case .noReply: return "Điện thoại không trả lời."
+        case .closed: return "Điện thoại đã đóng kết nối."
         }
     }
 }
