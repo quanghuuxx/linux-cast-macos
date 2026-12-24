@@ -24,6 +24,9 @@ Các đề xuất cần phía điện thoại đồng ý nằm ở `PROTOCOL-NOT
    Nó cũng phải tách VPS/SPS/PPS ra gửi bằng VIDEO_CONFIG, vì `repeat-headers=1` để chúng trong luồng.
 7. **Gộp di chuột (mục 7).** Giới hạn 4 ms phải gửi cả vị trí cuối sau khi chuột dừng.
    Gửi vị trí mới nhất trước cả SCROLL, không chỉ trước nút bấm.
+8. **Con trỏ (mục 7).** Plan nói con trỏ nằm sẵn trong video, nhưng thử với điện thoại thật (2026-12-24) thì không có,
+   và điện thoại trả caps = 0 khi xin CURSOR_SHAPE. Vì vậy app để nguyên con trỏ macOS trên vùng hình.
+   Nếu sau này điện thoại vẽ con trỏ vào video thì phải ẩn con trỏ macOS lại.
 
 ## Hạn chế cần biết
 - Chỉ tiêu 10 ms (mục 10) chỉ đo phần trên Mac. Điện thoại đã tốn trung bình 16–19 ms, đỉnh gần 50 ms,
