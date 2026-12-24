@@ -15,16 +15,23 @@ final class PointerTests: XCTestCase {
 
     func testTrackpadScroll() {
         XCTAssertEqual(
-            ScrollConversion.message(deltaX: 0, deltaY: 10, isPrecise: true), .scroll(dx: 0, dy: -120))
+            ScrollConversion.message(deltaX: 0, deltaY: 10, isPrecise: true, speed: 1), .scroll(dx: 0, dy: -120))
         XCTAssertEqual(
-            ScrollConversion.message(deltaX: -5, deltaY: -2.5, isPrecise: true), .scroll(dx: 60, dy: 30))
-        XCTAssertNil(ScrollConversion.message(deltaX: 0, deltaY: 0, isPrecise: true))
+            ScrollConversion.message(deltaX: -5, deltaY: -2.5, isPrecise: true, speed: 1), .scroll(dx: 60, dy: 30))
+        XCTAssertNil(ScrollConversion.message(deltaX: 0, deltaY: 0, isPrecise: true, speed: 1))
     }
 
     func testWheelScrollIsAtLeastOneNotch() {
         XCTAssertEqual(
-            ScrollConversion.message(deltaX: 0, deltaY: 0.1, isPrecise: false), .scroll(dx: 0, dy: -120))
+            ScrollConversion.message(deltaX: 0, deltaY: 0.1, isPrecise: false, speed: 1), .scroll(dx: 0, dy: -120))
         XCTAssertEqual(
-            ScrollConversion.message(deltaX: 0, deltaY: -3.2, isPrecise: false), .scroll(dx: 0, dy: 360))
+            ScrollConversion.message(deltaX: 0, deltaY: -3.2, isPrecise: false, speed: 1), .scroll(dx: 0, dy: 360))
+    }
+
+    func testSpeedScalesTrackpadAndWheel() {
+        XCTAssertEqual(
+            ScrollConversion.message(deltaX: 10, deltaY: -10, isPrecise: true, speed: 0.5), .scroll(dx: -60, dy: 60))
+        XCTAssertEqual(
+            ScrollConversion.message(deltaX: 0, deltaY: 0.1, isPrecise: false, speed: 0.25), .scroll(dx: 0, dy: -30))
     }
 }

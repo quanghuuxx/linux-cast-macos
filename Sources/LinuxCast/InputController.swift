@@ -19,6 +19,9 @@ final class InputController {
         }
     }
 
+    /// 1 là tốc độ gốc.
+    var scrollSpeed = 1.0
+
     var commandMapping: CommandKeyMapping {
         get { keyboard.commandMapping }
         set { keyboard.commandMapping = newValue }
@@ -106,7 +109,8 @@ final class InputController {
 
     func scroll(_ event: NSEvent) {
         guard isEnabled, let message = ScrollConversion.message(
-            deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY, isPrecise: event.hasPreciseScrollingDeltas
+            deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY,
+            isPrecise: event.hasPreciseScrollingDeltas, speed: scrollSpeed
         ) else { return }
         flushPointer()
         send(message)

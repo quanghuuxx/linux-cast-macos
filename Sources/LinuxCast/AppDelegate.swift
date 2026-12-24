@@ -3,6 +3,7 @@ import CastCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let commandAsSuperKey = "commandAsSuper"
+    private static let scrollSpeedKey = "scrollSpeedPercent"
 
     private var window: NSWindow?
     private var session: CastSession?
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             view.addOverlay(statsView)
             self.view = view
             window.contentView = view
+            applyScrollSpeed()
             observeInput(in: window)
             startSession(renderer: renderer, view: view)
         } catch {
@@ -113,6 +115,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         UserDefaults.standard.set(input.commandMapping == .super, forKey: Self.commandAsSuperKey)
     }
 
+    /// Phần trăm; `tag` của mục menu dùng cùng đơn vị.
+    private var scrollSpeedPercent: Int {
+        let saved = UserDefaults.standard.integer(forKey: Self.scrollSpeedKey)
+        return saved > 0 ? saved : 100
+    }
+
+    @objc func setScrollSpeed(_ item: NSMenuItem) {
+        UserDefaults.standard.set(item.tag, forKey: Self.scrollSpeedKey)
+        applyScrollSpeed()
+    }
+
+    private func applyScrollSpeed() {
+        input.scrollSpeed = Double(scrollSpeedPercent) / 100
+    }
+
     @objc func toggleStats() { statsView.toggle() }
 
     @objc func useFitMode() { view?.mode = .fit }
@@ -121,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleCommandAsSuper): item.state = input.commandMapping == .super ? .on : .off
+        case #selector(setScrollSpeed): item.state = item.tag == scrollSpeedPercent ? .on : .off
         case #selector(toggleStats): item.state = statsView.isShown ? .on : .off
         case #selector(useFitMode): item.state = view?.mode == .fit ? .on : .off
         case #selector(useActualPixelsMode): item.state = view?.mode == .actualPixels ? .on : .off
