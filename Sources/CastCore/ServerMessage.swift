@@ -2,6 +2,7 @@ public enum ProtocolLimits {
     public static let version: UInt16 = 1
     public static let headerSize = 8
     public static let maxPayload = 16 * 1024 * 1024
+    public static let maxClipboard = 1024 * 1024
 }
 
 /// Gặp lỗi này thì phải ngắt kết nối, vì không còn tin được vị trí trong luồng.
