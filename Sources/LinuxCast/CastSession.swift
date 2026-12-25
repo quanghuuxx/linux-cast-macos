@@ -6,14 +6,17 @@ import Foundation
 final class CastSession {
     enum Status {
         case connecting
-        /// Kích thước màn hình Linux do điện thoại báo.
-        case streaming(videoSize: CGSize)
+        /// Kích thước màn hình Linux và các tính năng do điện thoại báo.
+        case streaming(videoSize: CGSize, capabilities: Capabilities)
         /// Đang chờ để thử lại. `reconnecting` là true nếu trước đó đã từng có hình.
         case retrying(Error, reconnecting: Bool)
     }
 
     /// Luôn được gọi trên luồng chính.
     var onStatus: ((Status) -> Void)?
+
+    /// Văn bản vừa sao chép bên Linux. Luôn được gọi trên luồng chính.
+    var onClipboard: ((String) -> Void)?
 
     private let tunnel: Tunnel
     private let renderer: VideoRenderer
@@ -112,7 +115,7 @@ final class CastSession {
         defer { linkTimer.cancel() }
 
         connection.send(ClientMessage.hello(
-            width: 1920, height: 1080, fps: 60, bitrate: 20_000_000, capabilities: []
+            width: 1920, height: 1080, fps: 60, bitrate: 20_000_000, capabilities: [.clipboard]
         ).encoded())
 
         var keyframeTimer: DispatchSourceTimer? // khác nil khi đã nhận HELLO_ACK
@@ -135,7 +138,10 @@ final class CastSession {
                     if keyframeTimer == nil { keyframeTimer = startKeyframeTimer(connection) }
                     backoff.reset()
                     hasStreamed = true
-                    report(.streaming(videoSize: CGSize(width: Int(ack.width), height: Int(ack.height))))
+                    report(.streaming(
+                        videoSize: CGSize(width: Int(ack.width), height: Int(ack.height)),
+                        capabilities: ack.capabilities
+                    ))
                 case let .pong(token):
                     let now = DispatchTime.now().uptimeNanoseconds
                     if token <= now {
@@ -159,7 +165,9 @@ final class CastSession {
             let receivedAt = StatsRecorder.now()
             stats.record { $0.frameReceived(bytes: frame.annexB.count) }
             decodeQueue.async { [self] in decode(frame, receivedAt: receivedAt, connection) }
-        case .helloAck, .cursorShape, .clipboard, .pong:
+        case let .clipboard(text):
+            DispatchQueue.main.async { self.onClipboard?(text) }
+        case .helloAck, .cursorShape, .pong:
             break
         }
     }

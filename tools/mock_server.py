@@ -9,7 +9,8 @@ import time
 
 HELLO, MOUSE_MOVE, MOUSE_BUTTON, SCROLL, KEY, TEXT = 0x81, 0x82, 0x83, 0x84, 0x85, 0x86
 RELEASE_ALL, REQUEST_KEYFRAME, CLIPBOARD, PING = 0x87, 0x88, 0x89, 0x8A
-HELLO_ACK, VIDEO_CONFIG, VIDEO_FRAME, PONG = 0x01, 0x02, 0x03, 0x06
+HELLO_ACK, VIDEO_CONFIG, VIDEO_FRAME, CLIPBOARD_TO_MAC, PONG = 0x01, 0x02, 0x03, 0x05, 0x06
+CAP_CLIPBOARD = 1 << 1
 START_CODE = b"\0\0\0\1"
 
 
@@ -70,8 +71,10 @@ class Client:
             raise ConnectionError("invalid HELLO")
         print(f"HELLO {width}x{height} {fps} fps, {bitrate} bit/s, caps {caps}", flush=True)
         width, height = self.args.size
-        self.send(HELLO_ACK, struct.pack("<HHHHB3xI", 1, width, height, self.args.fps, 1, 0))
+        self.send(HELLO_ACK, struct.pack("<HHHHB3xI", 1, width, height, self.args.fps, 1, caps & CAP_CLIPBOARD))
         self.send(VIDEO_CONFIG, self.config)
+        if self.args.clipboard and caps & CAP_CLIPBOARD:
+            self.send(CLIPBOARD_TO_MAC, self.args.clipboard.encode())
         threading.Thread(target=self.stream, daemon=True).start()
         while True:
             self.handle(*self.receive_packet())
@@ -140,6 +143,7 @@ def main():
     parser.add_argument("--port", type=int, default=9999)
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--size", type=size, default=(1920, 1080), help="size reported in HELLO_ACK")
+    parser.add_argument("--clipboard", metavar="TEXT", help="copy this text to the Mac after connecting")
     faults = parser.add_argument_group("fault injection (FRAME counts from 0 on each connection)")
     faults.add_argument("--disconnect-at", type=int, metavar="FRAME", help="disconnect halfway through this frame")
     faults.add_argument("--stall-at", type=int, metavar="FRAME", help="send no frames for 10 seconds before this one")

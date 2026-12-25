@@ -1,7 +1,7 @@
 # Đề xuất cho giao thức
 
 Cần phía điện thoại đồng ý trước. Mục nào đã chốt thì ghi rõ ở mục đó.
-Mục 1, 2, 5 và 6 chỉ làm rõ hành vi, không đổi định dạng gói.
+Mục 1, 2, 5, 6 và 7 chỉ làm rõ hành vi, không đổi định dạng gói.
 
 1. **Khung đầu sau khi kết nối.** Plan không nói điện thoại gửi gì ngay sau HELLO_ACK. Cần chốt: luôn gửi
    VIDEO_CONFIG rồi một khung khóa. Nếu không, nối lại lúc màn hình đứng yên sẽ không có hình.
@@ -16,3 +16,7 @@ Mục 1, 2, 5 và 6 chỉ làm rõ hành vi, không đổi định dạng gói.
    và nút chuột khi kết nối đóng. App cũng gửi RELEASE_ALL ngay sau mỗi lần kết nối, nhưng lúc đó có thể đã muộn.
 6. **Cuộn lẻ nấc.** Bàn di chuột gửi nhiều gói SCROLL nhỏ hơn 120. Điện thoại phải cộng dồn phần lẻ
    (hoặc cuộn mịn), không làm tròn từng gói.
+7. **Clipboard.** Chỉ dùng khi HELLO_ACK bật caps bit 1. Nhận 0x89 thì đặt vào CLIPBOARD của X (không phải PRIMARY).
+   Chỉ gửi 0x05 khi một ứng dụng Linux sao chép văn bản mới, không gửi lại nội dung vừa nhận từ Mac.
+   Cả hai chiều bỏ qua chuỗi rỗng và chuỗi dài hơn 1 MiB. App gửi 0x89 khi cửa sổ nhận tiêu điểm, luôn trước các
+   phím bấm sau đó, nên điện thoại phải xử lý đúng thứ tự để Ctrl+V dán đúng nội dung mới.

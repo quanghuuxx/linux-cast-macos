@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     ) { [weak self] message in
         self?.session?.send(message)
     }
+    private lazy var clipboard = ClipboardController { [weak self] message in
+        self?.session?.send(message)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = NSWindow(
@@ -56,17 +59,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             switch status {
             case .connecting:
                 view.show(message: "Connecting…")
-            case let .streaming(videoSize):
+            case let .streaming(videoSize, capabilities):
                 view.show(message: nil)
                 view.videoSize = videoSize
                 self?.input.isEnabled = true
+                self?.clipboard.isEnabled = capabilities.contains(.clipboard)
+                if view.window?.isKeyWindow == true { self?.clipboard.sendIfChanged() }
             case let .retrying(error, reconnecting):
                 self?.input.isEnabled = false
+                self?.clipboard.isEnabled = false
                 view.videoSize = nil
                 let title = reconnecting ? "Reconnecting…\n" : ""
                 view.show(message: title + error.localizedDescription, actions: self?.actions(for: error) ?? [])
             }
         }
+        session.onClipboard = { [weak self] text in self?.clipboard.receive(text) }
         session.start()
         self.session = session
     }
@@ -81,6 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let release: (Notification) -> Void = { [weak self] _ in self?.input.releaseAll() }
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: nil, using: release)
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil) { [weak self] _ in
+            self?.clipboard.sendIfChanged()
+        }
         center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil, using: release)
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: release)
