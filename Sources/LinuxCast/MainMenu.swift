@@ -1,4 +1,5 @@
 import AppKit
+import CastCore
 
 /// Menu của app. Phím tắt ở đây phải khớp với `InputController.isReserved`, nếu không sẽ bị gửi sang Linux.
 enum MainMenu {
@@ -16,6 +17,12 @@ enum MainMenu {
         let view = NSMenu(title: "View")
         add(to: view, "Fit to Window", #selector(AppDelegate.useFitMode), target: target)
         add(to: view, "Actual Size (1:1)", #selector(AppDelegate.useActualPixelsMode), target: target)
+        let resolutions = NSMenu()
+        for resolution in StreamResolution.allCases {
+            add(to: resolutions, "\(resolution.width) × \(resolution.height)", #selector(AppDelegate.setResolution),
+                target: target, tag: resolution.rawValue)
+        }
+        view.addItem(withTitle: "Resolution", action: nil, keyEquivalent: "").submenu = resolutions
         view.addItem(.separator())
         add(to: view, "Statistics", #selector(AppDelegate.toggleStats), target: target,
             key: "i", modifiers: [.command, .shift])
