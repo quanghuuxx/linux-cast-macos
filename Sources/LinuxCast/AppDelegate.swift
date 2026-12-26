@@ -4,6 +4,7 @@ import CastCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let commandAsSuperKey = "commandAsSuper"
     private static let scrollSpeedKey = "scrollSpeedPercent"
+    private static let resolutionKey = "resolutionHeight"
 
     private var window: NSWindow?
     private var session: CastSession?
@@ -51,9 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func startSession(renderer: VideoRenderer, view: VideoView) {
         let session: CastSession
         if let endpoint = Endpoint(arguments: CommandLine.arguments) {
-            session = CastSession(tunnel: DirectTunnel(endpoint: endpoint), renderer: renderer, stats: stats)
+            session = CastSession(
+                tunnel: DirectTunnel(endpoint: endpoint), renderer: renderer, stats: stats, resolution: resolution)
         } else {
-            session = CastSession(tunnel: adbTunnel, renderer: renderer, stats: stats)
+            session = CastSession(tunnel: adbTunnel, renderer: renderer, stats: stats, resolution: resolution)
         }
         session.onStatus = { [weak self] status in
             switch status {
@@ -140,6 +142,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         input.scrollSpeed = Double(scrollSpeedPercent) / 100
     }
 
+    private var resolution: StreamResolution {
+        StreamResolution(rawValue: UserDefaults.standard.integer(forKey: Self.resolutionKey)) ?? .fullHD
+    }
+
+    @objc func setResolution(_ item: NSMenuItem) {
+        UserDefaults.standard.set(item.tag, forKey: Self.resolutionKey)
+        session?.setResolution(resolution)
+    }
+
     @objc func toggleStats() { statsView.toggle() }
 
     @objc func useFitMode() { view?.mode = .fit }
@@ -149,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch item.action {
         case #selector(toggleCommandAsSuper): item.state = input.commandMapping == .super ? .on : .off
         case #selector(setScrollSpeed): item.state = item.tag == scrollSpeedPercent ? .on : .off
+        case #selector(setResolution): item.state = item.tag == resolution.rawValue ? .on : .off
         case #selector(toggleStats): item.state = statsView.isShown ? .on : .off
         case #selector(useFitMode): item.state = view?.mode == .fit ? .on : .off
         case #selector(useActualPixelsMode): item.state = view?.mode == .actualPixels ? .on : .off

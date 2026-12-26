@@ -25,9 +25,12 @@ final class CastSession {
     private let wake = DispatchSemaphore(value: 0)
     private let finished = DispatchSemaphore(value: 0)
     private let lock = NSLock()
-    // Hai biến dưới đây chỉ dùng khi giữ `lock`.
+    // Các biến dưới đây chỉ dùng khi giữ `lock`.
     private var isStopped = false
     private var connection: Connection?
+    private var resolution: StreamResolution
+    /// Kết nối hiện tại bị đóng để đổi độ phân giải, không phải do lỗi.
+    private var isRestarting = false
 
     // Hai biến dưới đây chỉ dùng trên luồng mạng.
     private var backoff = ReconnectBackoff()
@@ -41,7 +44,8 @@ final class CastSession {
     private var parameterSets: HEVCParameterSets?
     private var decoder: VideoDecoder?
 
-    init(tunnel: Tunnel, renderer: VideoRenderer, stats: StatsRecorder) {
+    init(tunnel: Tunnel, renderer: VideoRenderer, stats: StatsRecorder, resolution: StreamResolution) {
+        self.resolution = resolution
         self.stats = stats
         self.tunnel = tunnel
         self.renderer = renderer
@@ -54,7 +58,11 @@ final class CastSession {
                 do {
                     try connectOnce()
                 } catch {
-                    report(.retrying(error, reconnecting: hasStreamed))
+                    let isRestarting = lock.withLock {
+                        defer { self.isRestarting = false }
+                        return self.isRestarting
+                    }
+                    report(isRestarting ? .connecting : .retrying(error, reconnecting: hasStreamed))
                 }
                 _ = wake.wait(timeout: .now() + backoff.nextDelay())
             }
@@ -68,6 +76,18 @@ final class CastSession {
     /// Thử lại ngay, không chờ hết khoảng nghỉ.
     func retryNow() {
         wake.signal()
+    }
+
+    /// Giao thức chỉ cho chọn kích thước lúc bắt đầu, nên phải kết nối lại.
+    func setResolution(_ resolution: StreamResolution) {
+        lock.withLock {
+            guard resolution != self.resolution else { return }
+            self.resolution = resolution
+            guard let connection else { return }
+            isRestarting = true
+            connection.closeAfterSending() // để RELEASE_ALL tới được điện thoại
+            wake.signal()
+        }
     }
 
     /// Bỏ qua nếu không có kết nối.
@@ -90,9 +110,9 @@ final class CastSession {
         let endpoint = try tunnel.open()
         defer { tunnel.close() }
         let connection = try Connection(host: endpoint.host, port: endpoint.port)
-        let shouldRun = lock.withLock {
+        let (shouldRun, resolution) = lock.withLock {
             self.connection = connection
-            return !isStopped
+            return (!isStopped, self.resolution)
         }
         defer { lock.withLock { self.connection = nil } }
         guard shouldRun else { return }
@@ -115,7 +135,8 @@ final class CastSession {
         defer { linkTimer.cancel() }
 
         connection.send(ClientMessage.hello(
-            width: 1920, height: 1080, fps: 60, bitrate: 20_000_000, capabilities: [.clipboard]
+            width: UInt16(resolution.width), height: UInt16(resolution.height), fps: 60, bitrate: 20_000_000,
+            capabilities: [.clipboard]
         ).encoded())
 
         var keyframeTimer: DispatchSourceTimer? // khác nil khi đã nhận HELLO_ACK

@@ -32,6 +32,9 @@ scripts/make-dmg.sh    # creates the DMG as well
 All other keys go to Linux, except shortcuts macOS takes first, such as Cmd+Tab. Actual Size (1:1) is in the View menu
 and Scroll Speed is in the LinuxCast menu.
 
+View > Resolution sets the size of the Linux desktop. 1920 × 1080 (the default) suits a Full HD monitor; 2304 × 1440 is
+sharper on a Retina display. Changing it reconnects to the phone.
+
 Copied text is shared both ways if the phone server supports it. The Mac clipboard is sent only when you switch to the
 LinuxCast window, and never when a password manager marks it as private.
 
